@@ -4,9 +4,6 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
-overrides:
-  dpcp-library: link:../dpcp
-
 importers:
 
   .:
@@ -51,8 +48,8 @@ importers:
         specifier: ^16.3.1
         version: 16.4.5
       dpcp-library:
-        specifier: link:../dpcp
-        version: link:../dpcp
+        specifier: github:Prometheus-X-association/data-processing-chain-protocol
+        version: https://codeload.github.com/Prometheus-X-association/data-processing-chain-protocol/tar.gz/c90c0ad2c4928fd247215f252c690fc276344394
       express:
         specifier: ^4.18.2
         version: 4.19.2
@@ -1709,6 +1706,10 @@ packages:
   dotenv@16.4.5:
     resolution: {integrity: sha512-ZmdL2rui+eB2YwhsWzjInR8LldtZHGDoQ1ugH85ppHKwpUHL7j7rN0Ti9NCnGiQbhaZ11FpR+7ao1dNsmduNUg==}
     engines: {node: '>=12'}
+
+  dpcp-library@https://codeload.github.com/Prometheus-X-association/data-processing-chain-protocol/tar.gz/c90c0ad2c4928fd247215f252c690fc276344394:
+    resolution: {gitHosted: true, integrity: sha512-V6QpW10u9GzxX1OA+FHJE6wujRCSZ2oXh8gUOdFoLQ06FANpT2L19VCkR0YNc+ugmxYqpfT59vGqAbk+Z31P5A==, tarball: https://codeload.github.com/Prometheus-X-association/data-processing-chain-protocol/tar.gz/c90c0ad2c4928fd247215f252c690fc276344394}
+    version: 1.4.4
 
   dunder-proto@1.0.1:
     resolution: {integrity: sha512-KIN/nDJBQRcXw0MLVhZE9iQHmG68qAVIBg9CqmUYjmQIhgij9U5MFvrqkUL5FbtyyzZuOeOt0zdeRe4UY7ct+A==}
@@ -6209,6 +6210,8 @@ snapshots:
       esutils: 2.0.3
 
   dotenv@16.4.5: {}
+
+  dpcp-library@https://codeload.github.com/Prometheus-X-association/data-processing-chain-protocol/tar.gz/c90c0ad2c4928fd247215f252c690fc276344394: {}
 
   dunder-proto@1.0.1:
     dependencies:
