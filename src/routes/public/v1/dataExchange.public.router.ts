@@ -1,4 +1,6 @@
 import { Router } from 'express';
+import { body, param } from 'express-validator';
+import { validate } from '../../middlewares/validator.middleware';
 import {
     error,
     success,
@@ -6,9 +8,28 @@ import {
     updateDataExchange,
     getDataExchangeById,
     createDataExchange,
-    updateDataExchangeDataProcessing, transferCompleted, transferFailed,
+    updateDataExchangeDataProcessing,
+    transferCompleted,
+    transferFailed,
 } from '../../../controllers/public/v1/dataExchange.public.controller';
 const r: Router = Router();
+
+const exchangeBodyRules = [
+    body('contract').optional().isString(),
+    body('consumerEndpoint').optional({ values: 'null' }).isString(),
+    body('providerEndpoint').optional({ values: 'null' }).isString(),
+    body('consumerDataExchange').optional({ values: 'null' }).isString(),
+    body('providerDataExchange').optional({ values: 'null' }).isString(),
+    body('purposeId').optional({ values: 'null' }).isString(),
+    body('status').optional({ values: 'null' }).isString(),
+    body('callbackUrl').optional({ values: 'null' }).isString(),
+    body('resources').optional({ values: 'null' }).isArray(),
+    body('purposes').optional({ values: 'null' }).isArray(),
+    body('resources.*.resource').optional({ values: 'null' }).isString(),
+    body('resources.*.serviceOffering').optional({ values: 'null' }).isString(),
+    body('purposes.*.resource').optional({ values: 'null' }).isString(),
+    body('purposes.*.serviceOffering').optional({ values: 'null' }).isString(),
+];
 
 /**
  * @swagger
@@ -47,7 +68,12 @@ const r: Router = Router();
  *           description: timestamp.
  */
 
-r.post('/', createDataExchange);
+r.post(
+    '/',
+    [body('contract').isString().notEmpty(), ...exchangeBodyRules],
+    validate,
+    createDataExchange
+);
 
 /**
  * @swagger
@@ -81,15 +107,115 @@ r.get('/', getDataExchanges);
  *       '200':
  *         description: Successful response
  */
-r.get('/:id', getDataExchangeById);
+r.get('/:id', [param('id').isMongoId()], validate, getDataExchangeById);
 
-r.put('/:id', updateDataExchange);
+// /**
+//  * @swagger
+//  * /dataexchanges/{id}:
+//  *   put:
+//  *     summary: update data exchange
+//  *     tags: [Data-Exchange]
+//  *     produces:
+//  *       - application/json
+//  *     parameters:
+//  *        - name: id
+//  *          description: data exchange id.
+//  *          in: path
+//  *          required: true
+//  *          type: string
+//  *     requestBody:
+//  *      content:
+//  *       application/json:
+//  *         schema:
+//  *           type: object
+//  *           properties:
+//  *             consumerEndpoint:
+//  *               description: consumer endpoint where the data have been imported
+//  *             payload:
+//  *               description: payload
+//  *               type: string
+//  *     responses:
+//  *       '200':
+//  *         description: Successful response
+//  */
+r.put(
+    '/:id',
+    [param('id').isMongoId(), ...exchangeBodyRules],
+    validate,
+    updateDataExchange
+);
 
-r.put('/:id/servicechains/:index', updateDataExchangeDataProcessing);
+r.put(
+    '/:id/servicechains/:index',
+    [param('id').isMongoId(), param('index').isInt({ min: 0 })],
+    validate,
+    updateDataExchangeDataProcessing
+);
 
-r.put('/:id/error', error);
+// /**
+//  * @swagger
+//  * /dataexchanges/{id}/error:
+//  *   put:
+//  *     summary: Get Data space Connector Self Description
+//  *     tags: [Data-Exchange]
+//  *     produces:
+//  *       - application/json
+//  *     parameters:
+//  *        - name: id
+//  *          description: data exchange id.
+//  *          in: path
+//  *          required: true
+//  *          type: string
+//  *     requestBody:
+//  *      content:
+//  *       application/json:
+//  *         schema:
+//  *           type: object
+//  *           properties:
+//  *             origin:
+//  *               description: origin of the update
+//  *               type: string
+//  *             payload:
+//  *               description: information about the error
+//  *               type: string
+//  *     responses:
+//  *       '200':
+//  *         description: Successful response
+//  */
+r.put(
+    '/:id/error',
+    [param('id').isMongoId(), body('origin').optional().isString()],
+    validate,
+    error
+);
 
-r.put('/:id/success', success);
+// /**
+//  * @swagger
+//  * /dataexchanges/{id}/success:
+//  *   put:
+//  *     summary: Get Data space Connector Self Description
+//  *     tags: [Data-Exchange]
+//  *     produces:
+//  *       - application/json
+//  *     requestBody:
+//  *      content:
+//  *       application/json:
+//  *         schema:
+//  *           type: object
+//  *           properties:
+//  *             origin:
+//  *               description: origin of the update
+//  *               type: string
+//  *     responses:
+//  *       '200':
+//  *         description: Successful response
+//  */
+r.put(
+    '/:id/success',
+    [param('id').isMongoId(), body('origin').optional().isString()],
+    validate,
+    success
+);
 
 /**
  * @swagger
