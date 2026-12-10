@@ -5,6 +5,7 @@ import {checkConnectorProxy} from "./proxy";
 import {getProxy} from "../loaders/configuration";
 import { guardedPost } from '../../utils/ssrfGuard';
 import { peerGuardOptions } from '../../utils/trustedOrigins';
+import { withExchangeKey } from './exchangeKey';
 
 export const providerExport = async (
     providerEndpoint: string,
@@ -23,11 +24,14 @@ export const providerExport = async (
         {
             consumerDataExchange,
         },
-        (await checkConnectorProxy({
-            dataExchangeId: consumerDataExchange,
-            endpoint: providerEndpoint,
-            configProxy: getProxy()
-        })) ?? {httpsAgent: agent},
+        await withExchangeKey(
+            consumerDataExchange,
+            (await checkConnectorProxy({
+                dataExchangeId: consumerDataExchange,
+                endpoint: providerEndpoint,
+                configProxy: getProxy()
+            })) ?? {httpsAgent: agent}
+        ),
         await peerGuardOptions()
     );
 };
@@ -45,11 +49,14 @@ export const providerImport = async (
             data,
             consumerDataExchange,
         },
-        (await checkConnectorProxy({
-            dataExchangeId: consumerDataExchange,
-            endpoint: providerEndpoint,
-            configProxy: getProxy()
-        })) ?? {httpsAgent: agent},
+        await withExchangeKey(
+            consumerDataExchange,
+            (await checkConnectorProxy({
+                dataExchangeId: consumerDataExchange,
+                endpoint: providerEndpoint,
+                configProxy: getProxy()
+            })) ?? {httpsAgent: agent}
+        ),
         await peerGuardOptions());
 };
 

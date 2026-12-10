@@ -3,6 +3,15 @@ import { restfulResponse } from '../../../libs/api/RESTfulResponse';
 import { DataExchange } from '../../../utils/types/dataExchange';
 import { DataExchangeStatusEnum } from '../../../utils/enums/dataExchangeStatusEnum';
 import { assertPublicProxy, assertPublicUrl } from '../../../utils/ssrfGuard';
+import { assertEndpointIsParty } from '../../../utils/contractTrust';
+import { Logger } from '../../../libs/loggers';
+import {
+    EXCHANGE_HANDSHAKE_HEADER,
+    exchangeGuardMode,
+    generateExchangeSecret,
+    isExchangeSecret,
+    sameExchangeSecret,
+} from '../../../utils/exchangeKey';
 import {
     assertTrustedCatalogUrl,
     assertTrustedContractUrl,
@@ -52,6 +61,80 @@ const assertExchangeTargets = async (payload: any) => {
 };
 
 /**
+ * Generates the exchange key when the creator sent a handshake token and is a party of the contract.
+ * The key is never taken from the request, it is only delivered through the callback to the endpoint declared in the catalog.
+ * @param payload
+ * @param handshake
+ */
+const issueExchangeKey = async (
+    payload: any,
+    handshake: unknown
+): Promise<string | undefined> => {
+    if (payload?.consumerDataExchange && payload?.providerDataExchange) {
+        return undefined;
+    }
+
+    const mode = exchangeGuardMode();
+    const requested = isExchangeSecret(handshake);
+    if (!requested && mode !== 'enforce') return undefined;
+
+    try {
+        await assertEndpointIsParty(
+            payload?.contract,
+            payload?.consumerEndpoint ?? payload?.providerEndpoint,
+            payload?.consumerEndpoint
+                ? payload?.consumerProxy
+                : payload?.providerProxy
+        );
+    } catch (e) {
+        if (mode === 'enforce') throw e;
+        Logger.error({
+            message: `Exchange key not issued: ${e.message}`,
+            location: 'createDataExchange',
+        });
+        return undefined;
+    }
+
+    return requested ? generateExchangeSecret() : undefined;
+};
+
+/**
+ * Stores the exchange key delivered by the peer, only once and only with the handshake token this connector sent
+ * @param id
+ * @param offered
+ * @param handshake
+ */
+const acceptExchangeKey = async (
+    id: string,
+    offered: unknown,
+    handshake: unknown
+): Promise<boolean> => {
+    const dataExchange = await DataExchange.findById(id)
+        .select('+exchangeKey +exchangeHandshake')
+        .lean();
+
+    if (
+        !dataExchange ||
+        dataExchange.exchangeKey ||
+        !isExchangeSecret(offered) ||
+        !sameExchangeSecret(handshake, dataExchange.exchangeHandshake)
+    ) {
+        return false;
+    }
+
+    const updated = await DataExchange.updateOne(
+        {
+            _id: id,
+            exchangeKey: null,
+            exchangeHandshake: dataExchange.exchangeHandshake,
+        },
+        { $set: { exchangeKey: offered }, $unset: { exchangeHandshake: 1 } }
+    );
+
+    return updated.modifiedCount === 1;
+};
+
+/**
  * create a data exchange
  * @param req
  * @param res
@@ -63,9 +146,16 @@ export const createDataExchange = async (
     next: NextFunction
 ) => {
     try {
-        await assertExchangeTargets(req.body);
-        const dataExchange = await DataExchange.create({ ...req.body });
-        await dataExchange.syncWithParticipant();
+        const { exchangeKey, exchangeHandshake, ...payload } = req.body ?? {};
+        await assertExchangeTargets(payload);
+        const issuedKey = await issueExchangeKey(payload, exchangeHandshake);
+        const dataExchange = await DataExchange.create({
+            ...payload,
+            exchangeKey: issuedKey,
+        });
+        await dataExchange.syncWithParticipant(
+            issuedKey ? exchangeHandshake : undefined
+        );
         return restfulResponse(res, 200, dataExchange);
     } catch (err) {
         if (err.statusCode) {
@@ -132,6 +222,19 @@ export const updateDataExchange = async (
     next: NextFunction
 ) => {
     try {
+        if (
+            req.body?.exchangeKey !== undefined &&
+            !(await acceptExchangeKey(
+                req.params.id,
+                req.body.exchangeKey,
+                req.headers[EXCHANGE_HANDSHAKE_HEADER]
+            ))
+        ) {
+            return restfulResponse(res, 403, {
+                error: 'Exchange key rejected',
+            });
+        }
+
         const update: { [key: string]: unknown } = {};
         for (const field of UPDATABLE_FIELDS) {
             if (req.body?.[field] !== undefined) {

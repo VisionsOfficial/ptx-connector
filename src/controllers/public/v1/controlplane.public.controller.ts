@@ -98,6 +98,12 @@ export const reportControlPlaneExchangeTransfer = async (
     }
 };
 
+/**
+ * Update a data exchange from its peer, the exchange key and update operators are never taken from the request
+ * @param req
+ * @param res
+ * @param next
+ */
 export const controlePlaneUpdateDataExchange = async (
     req: Request,
     res: Response,
@@ -105,12 +111,17 @@ export const controlePlaneUpdateDataExchange = async (
 ) => {
     try {
         const exchangeId = req.params.id;
+        const update = Object.fromEntries(
+            Object.entries(req.body ?? {}).filter(
+                ([field]) =>
+                    !field.startsWith('$') &&
+                    !['exchangeKey', 'exchangeHandshake'].includes(field)
+            )
+        );
         const dataExchange = await DataExchange.findOneAndUpdate({
             '$or': [{_id: exchangeId}, {consumerDataExchange: exchangeId}, {providerDataExchange: exchangeId}],
 
-        }, {
-            ...req.body,
-        });
+        }, update);
 
         if (!dataExchange) {
             return restfulResponse(res, 404, {

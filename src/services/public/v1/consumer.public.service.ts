@@ -24,6 +24,7 @@ import {
 } from '../../../utils/contractTrust';
 import { guardedPost } from '../../../utils/ssrfGuard';
 import { peerGuardOptions } from '../../../utils/trustedOrigins';
+import { generateExchangeSecret } from '../../../utils/exchangeKey';
 
 export const triggerBilateralFlow = async (props: {
     contract: string;
@@ -308,6 +309,7 @@ export const triggerEcosystemFlow = async (props: {
             _id: id,
             consumerDataExchange: id,
             providerDataExchange: id,
+            exchangeKey: generateExchangeSecret(),
             consumerEndpoint:
                 consumerSelfDescriptionResponse?.dataspaceEndpoint,
             providerEndpoint:

@@ -52,6 +52,8 @@ export const synchronizeServiceChain = async (
                         if (
                             participantEndpoint !==
                             dataExchange.consumerEndpoint &&
+                            participantEndpoint !==
+                            dataExchange.providerEndpoint &&
                             participantEndpoint !== (await getEndpoint())
                         ) {
                             // Sync the data exchange with the infrastructure

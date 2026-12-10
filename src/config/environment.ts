@@ -83,23 +83,26 @@ export const setupEnvironment = (customEnv?: string) => {
 
     let env;
 
+    // An explicitly requested environment (customEnv or --<env> argument)
+    // takes precedence over the generic .env file, so that several
+    // connectors can run side by side from the same directory.
+    const specificEnvFile = customEnv
+        ? `.env.${customEnv}`
+        : envArg
+        ? `.env.${envArg.substring(2)}`
+        : undefined;
+
+    if (
+        specificEnvFile &&
+        fs.existsSync(path.join(baseDirEnv, specificEnvFile))
+    ) {
+        envFile = specificEnvFile;
+        if (customEnv) envArg = `--${customEnv}`;
+    }
+
     env = dotenv.config({
         path: path.join(baseDirEnv, envFile),
     });
-
-    if (env.error && customEnv) {
-        envFile = `.env.${customEnv}`;
-        envArg = `--${customEnv}`;
-        env = dotenv.config({
-            path: path.join(baseDirEnv, envFile),
-        });
-    } else if (env.error && envArg) {
-        const envType = envArg.substring(2);
-        envFile = `.env.${envType}`;
-        env = dotenv.config({
-            path: path.join(baseDirEnv, envFile),
-        });
-    }
 
     if (env.error) {
         env = dotenv.config({

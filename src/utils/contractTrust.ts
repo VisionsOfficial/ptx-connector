@@ -184,6 +184,54 @@ export const assertConsumerIsParty = async (
     throw new TrustError('Consumer endpoint is not a party of the contract');
 };
 
+const contractParties = (contract: any): string[] =>
+    Array.from(
+        new Set<string>(
+            (isEcosystem(contract)
+                ? [
+                      ...contract.serviceOfferings.map(
+                          (so: any) => so?.participant
+                      ),
+                      ...(contract?.members ?? []).map(
+                          (member: any) => member?.participant
+                      ),
+                  ]
+                : [contract?.dataProvider, contract?.dataConsumer]
+            ).filter((participant: unknown) => typeof participant === 'string')
+        )
+    ).slice(0, MAX_PARTY_LOOKUPS);
+
+/**
+ * The endpoint of a peer must be the connector of a party of the trusted contract, resolved through the trusted catalog.
+ * A proxy carried for this peer must be the one the party declares in the catalog.
+ */
+export const assertEndpointIsParty = async (
+    contractUrl: string,
+    endpoint: string,
+    proxy?: any
+) => {
+    const { contract } = await fetchTrustedContract(contractUrl);
+    for (const participant of contractParties(contract)) {
+        if (isRevokedMember(contract, participant, endpoint)) continue;
+        try {
+            const [participantSD] = await handle(getCatalogData(participant));
+            if (sameEndpoint(participantSD?.dataspaceEndpoint, endpoint)) {
+                const carried = proxyKey(toPlain(proxy));
+                if (
+                    carried &&
+                    carried !== proxyKey(participantSD?.dataspaceConnectorProxy)
+                ) {
+                    break;
+                }
+                return;
+            }
+        } catch (e) {
+            continue;
+        }
+    }
+    throw new TrustError('Peer endpoint is not a party of the contract');
+};
+
 const chainPairs = (services: any[]): string[] =>
     (services ?? []).flatMap((service: any) => [
         `${service?.participant}|${service?.service}`,

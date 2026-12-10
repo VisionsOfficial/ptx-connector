@@ -5,6 +5,7 @@ import {
     consumerImport,
 } from '../../../controllers/public/v1/consumer.public.controller';
 import { auth } from '../../middlewares/auth.middleware';
+import {exchangeGuard} from "../../middlewares/exchange.middleware";
 const r: Router = Router();
 
 /**
@@ -169,6 +170,6 @@ r.post(
  *       '200':
  *         description: Successful response
  */
-r.post('/import', consumerImport);
+r.post('/import', exchangeGuard, consumerImport);
 
 export default r;
