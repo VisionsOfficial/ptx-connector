@@ -21,6 +21,7 @@ import axios from 'axios';
 import { IncomingHttpHeaders } from 'node:http';
 import {checkConnectorProxy} from "../third-party/proxy";
 import {getProxy} from "./configuration";
+import { startServiceChainPurge } from './serviceChainPurge';
 
 export class SupervisorContainer {
     private static instance: SupervisorContainer;
@@ -240,6 +241,8 @@ export class SupervisorContainer {
             });
             throw error;
         }
+
+        startServiceChainPurge(this.nodeSupervisor);
     }
 
     public async processingChainConfigConverter(props: {
